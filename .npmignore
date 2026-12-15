@@ -8,8 +8,7 @@ __mocks__
 __tests__
 
 .eslintrc.js
-/.oxfmtrc.json
-/.oxlintrc.json
+/bunfig.toml
 /babel.config.js
 /android/src/androidTest/
 /android/src/test/

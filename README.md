@@ -847,6 +847,25 @@ To test in-app updates on iOS:
 
 ---
 
+## Development
+
+This repository uses [Bun](https://bun.com) for installs and its built-in tools for linting ([`bun lint`](https://bun.com/docs/lint)), formatting ([`bun fmt`](https://bun.com/docs/format)) and type checking ([`bun check`](https://bun.com/docs/runtime/check)). The settings live in [`bunfig.toml`](bunfig.toml).
+
+> [!IMPORTANT]
+> `bun lint` requires Bun 1.5 or newer. Until 1.5 is released, use a canary build: `bun upgrade --canary`.
+
+```sh
+bun install && (cd example && bun install)
+
+bun run lint       # bun lint
+bun run fmt        # bun fmt (writes); bun run fmt:check to verify only
+bun run check      # bun check for the library and the example app (TypeScript 7)
+bun run validate   # all of the above
+bun run build      # compile src/ to build/
+```
+
+---
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for a list of changes in each release.

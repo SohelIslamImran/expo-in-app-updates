@@ -18,11 +18,16 @@
   "devDependencies": {
     "@babel/core": "^7.29.19",
     "@types/react": "~19.3.4",
-    "typescript": "~6.0.3"
+    "typescript": "~7.0.2"
   },
   "expo": {
     "autolinking": {
       "nativeModulesDir": ".."
+    },
+    "install": {
+      "exclude": [
+        "typescript"
+      ]
     }
   }
 }
