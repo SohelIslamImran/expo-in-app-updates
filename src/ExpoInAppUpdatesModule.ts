@@ -12,6 +12,8 @@ declare class ExpoInAppUpdatesModule extends NativeModule<ExpoInAppUpdatesEvents
     updateType?: number | null,
     autoComplete?: boolean | null
   ): Promise<boolean>;
+  /** Android only. */
+  completeUpdate(): Promise<boolean>;
 }
 
 export default requireNativeModule<ExpoInAppUpdatesModule>("ExpoInAppUpdates");

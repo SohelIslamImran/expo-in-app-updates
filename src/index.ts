@@ -31,7 +31,8 @@ export async function checkForUpdate() {
  *
  * On iOS this opens the App Store page of the app in a sheet over the current screen, falling back to the App Store app.
  *
- * On Android, if a flexible update has already been downloaded, this installs it (restarting the app).
+ * On Android, if a flexible update has already been downloaded, this installs it (restarting the app),
+ * unless `options.autoComplete` is `false`, in which case it emits `updateDownloaded` instead.
  *
  * @param isImmediate - Android only. Whether to start an [immediate update](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java#immediate) (`true`) or a [flexible update](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java#flexible) (`false`). When omitted, the type is picked from the update priority set in the Play Console.
  * @param options - Android only. See {@link StartUpdateOptions}.
@@ -55,6 +56,22 @@ export async function startUpdate(
     updateType,
     options?.autoComplete ?? null
   );
+}
+
+/**
+ * Installs a flexible update that has finished downloading. The app restarts to apply it.
+ *
+ * Use it with `startUpdate(false, { autoComplete: false })` to restart when the user chooses, for example
+ * from a prompt shown on `updateDownloaded`, or when `checkForUpdate()` reports `readyToInstall`.
+ *
+ * @return `false` if no downloaded update is waiting to be installed, and always on iOS and web.
+ * @platform android
+ */
+export async function completeUpdate() {
+  if (Platform.OS !== "android") {
+    return false;
+  }
+  return ExpoInAppUpdatesModule.completeUpdate();
 }
 
 /**

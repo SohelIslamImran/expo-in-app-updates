@@ -94,7 +94,7 @@ Starts an in-app update flow. Returns a promise resolving to a boolean indicatin
     ```ts
     const isUpdateStarted = await ExpoInAppUpdates.startUpdate(true);
     ```
-  - By default, a flexible update is installed (restarting the app) as soon as it finishes downloading. Pass `{ autoComplete: false }` to decide when to restart instead: the module only emits `updateDownloaded`, and calling `startUpdate()` again installs the downloaded update ([#37](https://github.com/SohelIslamImran/expo-in-app-updates/issues/37)). See [Restart a flexible update when the user chooses](#restart-a-flexible-update-when-the-user-chooses).
+  - By default, a flexible update is installed (restarting the app) as soon as it finishes downloading. Pass `{ autoComplete: false }` to decide when to restart instead: the module only emits `updateDownloaded`, and [`completeUpdate()`](#completeupdate) installs the downloaded update ([#37](https://github.com/SohelIslamImran/expo-in-app-updates/issues/37)). See [Restart a flexible update when the user chooses](#restart-a-flexible-update-when-the-user-chooses).
     ```ts
     await ExpoInAppUpdates.startUpdate(false, { autoComplete: false });
     ```
@@ -106,6 +106,14 @@ Starts an in-app update flow. Returns a promise resolving to a boolean indicatin
   - If the product sheet cannot load (such as in the iOS Simulator), it falls back to opening the App Store app.
 - **Web**:
   - Resolves `false`.
+
+### Complete a downloaded update
+
+```ts
+const isInstalling = await ExpoInAppUpdates.completeUpdate();
+```
+
+Android only. Installs a flexible update that has finished downloading; the app restarts to apply it. Use it with `startUpdate(false, { autoComplete: false })` so the user decides when to restart. Resolves `false` if no downloaded update is waiting, and always on iOS and web.
 
 ### Check and start an in-app update
 
@@ -473,14 +481,14 @@ const styles = StyleSheet.create({
 
 #### Restart a flexible update when the user chooses
 
-On Android, a flexible update downloads in the background and, by default, the app restarts to install it as soon as the download finishes. Pass `{ autoComplete: false }` to show your own prompt instead, then call `startUpdate()` again to install the downloaded update:
+On Android, a flexible update downloads in the background and, by default, the app restarts to install it as soon as the download finishes. Pass `{ autoComplete: false }` to show your own prompt instead (as [Google recommends](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java#install-flexible)), then call `completeUpdate()` when the user is ready:
 
 ```tsx
 import { useEffect } from "react";
 import { Alert } from "react-native";
 import * as ExpoInAppUpdates from "expo-in-app-updates";
 
-export default function useFlexibleUpdate() {
+export function useFlexibleUpdate() {
   useEffect(() => {
     const removeListener = ExpoInAppUpdates.addUpdateListener(
       "updateDownloaded",
@@ -488,11 +496,13 @@ export default function useFlexibleUpdate() {
         Alert.alert("Update ready", "Restart the app to finish updating.", [
           { text: "Later", style: "cancel" },
           // Installs the downloaded update and restarts the app.
-          { text: "Restart", onPress: () => ExpoInAppUpdates.startUpdate() },
+          { text: "Restart", onPress: () => ExpoInAppUpdates.completeUpdate() },
         ]);
       }
     );
 
+    // If an update was already downloaded (e.g. the user chose "Later" last time),
+    // this emits `updateDownloaded` again instead of restarting the app.
     ExpoInAppUpdates.checkAndStartUpdate(false, { autoComplete: false });
 
     return removeListener;
@@ -501,7 +511,7 @@ export default function useFlexibleUpdate() {
 ```
 
 > [!NOTE]
-> If the user chooses "Later", the downloaded update stays on the device. The next call to `startUpdate()`, for example on the next launch, installs it.
+> The `autoComplete` choice is remembered across launches, so a download that finishes after the app is relaunched does not restart it either. `checkForUpdate()` reports `readyToInstall: true` while a downloaded update is waiting to be installed.
 
 ---
 
@@ -672,10 +682,10 @@ Starts the in-app update flow.
 
 - **Parameters**:
   - `isImmediate` (`boolean`, optional): Android only. Set `true` to start an immediate update flow, or `false` for a flexible update flow. When omitted, the update type is selected based on the Play Console update priority (priority >= 4 triggers immediate update, otherwise flexible).
-  - `options` ([`StartUpdateOptions`](#startupdateoptions), optional): Android only. Set `autoComplete: false` to keep a downloaded flexible update from restarting the app until you call `startUpdate()` again.
+  - `options` ([`StartUpdateOptions`](#startupdateoptions), optional): Android only. Set `autoComplete: false` to keep a downloaded flexible update from restarting the app until you call [`completeUpdate()`](#completeupdate).
 - **Returns**: `Promise<boolean>` - `true` if the update flow was successfully presented or started; `false` otherwise.
 - **Platform Notes**:
-  - **Android**: Starts the Google Play update flow. Resumes an interrupted immediate update when `DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS` is active, and installs a flexible update that has already been downloaded. Rejects with `ERR_START_UPDATE` on Play Core launch or installation failure, or `ERR_MISSING_ACTIVITY` if called when the host activity is unavailable.
+  - **Android**: Starts the Google Play update flow. Resumes an interrupted immediate update when `DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS` is active, and installs a flexible update that has already been downloaded (or emits `updateDownloaded` when `autoComplete` is `false`). Rejects with `ERR_START_UPDATE` on Play Core launch or installation failure, or `ERR_MISSING_ACTIVITY` if called when the host activity is unavailable.
   - **iOS**: Presents an `SKStoreProductViewController` sheet displaying the App Store product page over the active screen, including over native `<Modal>`s and Expo Router modal/formSheet routes ([#35](https://github.com/SohelIslamImran/expo-in-app-updates/issues/35)). Rejects if the sheet cannot be presented. Falls back to opening the App Store app if product sheet loading fails (e.g., in iOS Simulator).
   - **Web**: Resolves `false`.
 
@@ -694,6 +704,19 @@ Convenience function that checks whether an update is available and starts the u
   - `isImmediate` (`boolean`, optional, default: `false`): Android only. Whether to request an immediate update when allowed. When `false` or omitted, type is chosen from Play Store priority.
   - `options` ([`StartUpdateOptions`](#startupdateoptions), optional): Android only. Passed to `startUpdate()`.
 - **Returns**: `Promise<boolean>` - `true` if an update was available and started; `false` if no update was available or if the update flow could not be started.
+
+#### `completeUpdate()`
+
+```ts
+function completeUpdate(): Promise<boolean>;
+```
+
+Android only. Installs a flexible update that has finished downloading. The app restarts to apply it.
+
+- **Parameters**: None.
+- **Returns**: `Promise<boolean>` - `false` if no downloaded update is waiting to be installed. Always `false` on iOS and web.
+- **Platform Notes**:
+  - **Android**: Calls Play Core `completeUpdate()`. Rejects with `ERR_COMPLETE_UPDATE` on failure.
 
 #### `addUpdateListener(eventName, listener)`
 
@@ -732,6 +755,7 @@ export const AppUpdateType = {
 | ------------------ | --------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `updateAvailable`  | `boolean`                   | Android, iOS, Web | Whether a newer version is available. On Android, also `true` when an update is already in progress.                                                                                                                         |
 | `updateInProgress` | `boolean`                   | Android           | Optional. Whether a developer-triggered update is currently in progress. Call `startUpdate()` to resume it.                                                                                                                  |
+| `readyToInstall`   | `boolean`                   | Android           | Optional. Whether a flexible update has finished downloading and is waiting to be installed. Call `completeUpdate()` to install it.                                                                                          |
 | `storeVersion`     | `string \| null`            | Android, iOS      | Optional. The latest version published in the store. On iOS, this is the version string (`CFBundleShortVersionString`); on Android, the `versionCode`. `null` or absent when no update is available or the app is not found. |
 | `releaseDate`      | `string \| null`            | iOS               | Optional. The release date of the latest store version as an ISO 8601 string.                                                                                                                                                |
 | `daysSinceRelease` | `number \| null`            | Android           | Optional. Value of `clientVersionStalenessDays`: days since the Google Play Store app on the device learned about the update, or `null` if unavailable.                                                                      |
@@ -748,9 +772,9 @@ type StartUpdateOptions = {
 };
 ```
 
-| Field          | Type      | Platform | Description                                                                                                                                                                                                                                                            |
-| -------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `autoComplete` | `boolean` | Android  | Optional, default `true`. Whether a flexible update is installed (restarting the app) as soon as it finishes downloading. When `false`, only `updateDownloaded` is emitted, and calling `startUpdate()` again installs the update. Has no effect on immediate updates. |
+| Field          | Type      | Platform | Description                                                                                                                                                                                                                                                                                 |
+| -------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `autoComplete` | `boolean` | Android  | Optional, default `true`. Whether a flexible update is installed (restarting the app) as soon as it finishes downloading. When `false`, only `updateDownloaded` is emitted, and `completeUpdate()` installs the update. Remembered across app launches. Has no effect on immediate updates. |
 
 #### `UpdateStartEvent`
 
@@ -801,6 +825,7 @@ type ExpoInAppUpdatesEvents = {
 | ---------------------- | --------------------------------------------------------------- |
 | `ERR_CHECK_FOR_UPDATE` | Google Play Core failed while querying for update availability. |
 | `ERR_START_UPDATE`     | Google Play Core failed while launching the in-app update flow. |
+| `ERR_COMPLETE_UPDATE`  | Google Play Core failed while installing a downloaded update.   |
 
 ## Testing In-App Updates
 

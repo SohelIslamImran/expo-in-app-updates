@@ -1,7 +1,9 @@
 package expo.modules.inappupdates
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
@@ -30,21 +32,33 @@ private const val EVENT_UPDATE_DOWNLOADED = "updateDownloaded"
 private const val EVENT_UPDATE_CANCELLED = "updateCancelled"
 private const val EVENT_UPDATE_COMPLETED = "updateCompleted"
 
+private const val PREFS_NAME = "expo.modules.inappupdates"
+private const val PREF_AUTO_COMPLETE = "autoCompleteFlexibleUpdate"
+
 private class CheckForUpdateException(cause: Throwable) :
   CodedException("ERR_CHECK_FOR_UPDATE", "Failed to check for updates: ${cause.message}", cause)
 
 private class StartUpdateException(cause: Throwable) :
   CodedException("ERR_START_UPDATE", "Failed to start update flow: ${cause.message}", cause)
 
+private class CompleteUpdateException(cause: Throwable) :
+  CodedException("ERR_COMPLETE_UPDATE", "Failed to complete update: ${cause.message}", cause)
+
 class ExpoInAppUpdatesModule : Module() {
   private val appUpdateManager: AppUpdateManager by lazy {
     AppUpdateManagerFactory.create(appContext.reactContext ?: throw Exceptions.ReactContextLost())
   }
 
-  // Whether a downloaded flexible update is installed right away. When false, the app installs it
-  // later by calling startUpdate() again.
-  @Volatile
-  private var autoCompleteFlexibleUpdate = true
+  private val prefs: SharedPreferences by lazy {
+    (appContext.reactContext ?: throw Exceptions.ReactContextLost())
+      .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  }
+
+  // Whether a flexible update is installed (restarting the app) as soon as it finishes downloading.
+  // Persisted so a download that finishes after the app was relaunched follows the app's last choice.
+  private var autoCompleteFlexibleUpdate: Boolean
+    get() = prefs.getBoolean(PREF_AUTO_COMPLETE, true)
+    set(value) = prefs.edit().putBoolean(PREF_AUTO_COMPLETE, value).apply()
 
   private val installStateListener = InstallStateUpdatedListener { state ->
     when (state.installStatus()) {
@@ -82,6 +96,7 @@ class ExpoInAppUpdatesModule : Module() {
           val priority = info.updatePriority()
           mapOf(
             "updateAvailable" to true,
+            "readyToInstall" to (info.installStatus() == InstallStatus.DOWNLOADED),
             "immediateAllowed" to info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE),
             "flexibleAllowed" to info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE),
             "daysSinceRelease" to info.clientVersionStalenessDays(),
@@ -91,24 +106,27 @@ class ExpoInAppUpdatesModule : Module() {
           )
         }
         UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS ->
-          mapOf("updateAvailable" to true, "updateInProgress" to true)
+          mapOf(
+            "updateAvailable" to true,
+            "updateInProgress" to true,
+            "readyToInstall" to (info.installStatus() == InstallStatus.DOWNLOADED)
+          )
         else -> mapOf("updateAvailable" to false)
       }
     }
 
     AsyncFunction("startUpdate") Coroutine { requestedType: Int?, autoComplete: Boolean? ->
-      autoCompleteFlexibleUpdate = autoComplete ?: true
       val info = requestUpdateInfo(::StartUpdateException)
-      // A flexible update can finish downloading after the app was killed; install it now.
+      // A flexible update can finish downloading after the app was killed.
       if (info.installStatus() == InstallStatus.DOWNLOADED) {
-        try {
-          appUpdateManager.requestCompleteUpdate()
+        if (autoComplete == false) {
+          // Let the app prompt the user and call completeUpdate() instead of restarting now.
+          autoCompleteFlexibleUpdate = false
+          sendEvent(EVENT_UPDATE_DOWNLOADED, mapOf("readyToInstall" to true))
           return@Coroutine true
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          throw StartUpdateException(e)
         }
+        completeDownloadedUpdate(::StartUpdateException)
+        return@Coroutine true
       }
       val updateType = when (info.updateAvailability()) {
         UpdateAvailability.UPDATE_AVAILABLE -> chooseUpdateType(info, requestedType)
@@ -120,6 +138,9 @@ class ExpoInAppUpdatesModule : Module() {
 
       val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
       val options = AppUpdateOptions.newBuilder(updateType).setAllowAssetPackDeletion(true).build()
+      if (updateType == AppUpdateType.FLEXIBLE) {
+        autoCompleteFlexibleUpdate = autoComplete ?: true
+      }
 
       val started = try {
         withContext(Dispatchers.Main) {
@@ -134,6 +155,15 @@ class ExpoInAppUpdatesModule : Module() {
         sendEvent(EVENT_UPDATE_START, mapOf("updateType" to updateTypeName(updateType)))
       }
       started
+    }
+
+    AsyncFunction("completeUpdate") Coroutine { ->
+      val info = requestUpdateInfo(::CompleteUpdateException)
+      if (info.installStatus() != InstallStatus.DOWNLOADED) {
+        return@Coroutine false
+      }
+      completeDownloadedUpdate(::CompleteUpdateException)
+      true
     }
 
     OnActivityResult { _, result ->
@@ -155,6 +185,17 @@ class ExpoInAppUpdatesModule : Module() {
     } catch (e: Exception) {
       throw wrap(e)
     }
+
+  // Installs a downloaded flexible update. The app restarts, so this normally never returns.
+  private suspend fun completeDownloadedUpdate(wrap: (Throwable) -> CodedException) {
+    try {
+      appUpdateManager.requestCompleteUpdate()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      throw wrap(e)
+    }
+  }
 
   private fun chooseUpdateType(info: AppUpdateInfo, requested: Int?): Int? {
     if (requested != null) {

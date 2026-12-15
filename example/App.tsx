@@ -45,7 +45,19 @@ export default function App() {
         // Only reached with `autoComplete: false`; otherwise the app restarts right away.
         Alert.alert("Update ready", "Restart the app to finish updating.", [
           { text: "Later", style: "cancel" },
-          { text: "Restart", onPress: () => startUpdate() },
+          {
+            text: "Restart",
+            onPress: () => {
+              ExpoInAppUpdates.completeUpdate().catch((error: unknown) => {
+                setStatus("Error");
+                setMessage(
+                  error instanceof Error
+                    ? error.message
+                    : "Failed to install update."
+                );
+              });
+            },
+          },
         ]);
       }),
       ExpoInAppUpdates.addUpdateListener("updateCancelled", (event) => {
