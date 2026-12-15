@@ -47,16 +47,7 @@ export default function App() {
           { text: "Later", style: "cancel" },
           {
             text: "Restart",
-            onPress: () => {
-              ExpoInAppUpdates.completeUpdate().catch((error: unknown) => {
-                setStatus("Error");
-                setMessage(
-                  error instanceof Error
-                    ? error.message
-                    : "Failed to install update."
-                );
-              });
-            },
+            onPress: () => void completeUpdate(),
           },
         ]);
       }),
@@ -81,6 +72,10 @@ export default function App() {
     return "Play Store";
   }, [updateInfo]);
 
+  // startUpdate() also handles an update that was already downloaded.
+  const canStartFlexible =
+    updateInfo?.flexibleAllowed === true || updateInfo?.readyToInstall === true;
+
   const appendEvent = (event: string) => {
     setEventLog((current) => [event, ...current].slice(0, 5));
   };
@@ -100,9 +95,13 @@ export default function App() {
       setUpdateInfo(result);
       setStatus(result.updateAvailable ? "Available" : "Unavailable");
       setMessage(
-        result.updateAvailable
-          ? `Version ${result.storeVersion} is available.`
-          : "No store update is currently available."
+        result.readyToInstall
+          ? "An update has been downloaded and is ready to install."
+          : result.updateInProgress
+            ? "An update is already in progress."
+            : result.updateAvailable
+              ? `Version ${result.storeVersion} is available.`
+              : "No store update is currently available."
       );
     } catch (error) {
       setStatus("Error");
@@ -130,6 +129,20 @@ export default function App() {
       setStatus("Error");
       setMessage(
         error instanceof Error ? error.message : "Failed to start update."
+      );
+    }
+  };
+
+  const completeUpdate = async () => {
+    try {
+      const installing = await ExpoInAppUpdates.completeUpdate();
+      if (!installing) {
+        setMessage("No downloaded update is waiting to be installed.");
+      }
+    } catch (error) {
+      setStatus("Error");
+      setMessage(
+        error instanceof Error ? error.message : "Failed to install update."
       );
     }
   };
@@ -202,12 +215,17 @@ export default function App() {
               <ActionButton
                 label="Start flexible"
                 onPress={() => startUpdate(false)}
-                disabled={!updateInfo?.flexibleAllowed}
+                disabled={!canStartFlexible}
               />
               <ActionButton
                 label="Start flexible, restart later"
                 onPress={() => startUpdate(false, { autoComplete: false })}
-                disabled={!updateInfo?.flexibleAllowed}
+                disabled={!canStartFlexible}
+              />
+              <ActionButton
+                label="Install downloaded update"
+                onPress={completeUpdate}
+                disabled={!updateInfo?.readyToInstall}
               />
               <ActionButton
                 label="Start immediate"
