@@ -41,11 +41,18 @@ class ExpoInAppUpdatesModule : Module() {
     AppUpdateManagerFactory.create(appContext.reactContext ?: throw Exceptions.ReactContextLost())
   }
 
+  // Whether a downloaded flexible update is installed right away. When false, the app installs it
+  // later by calling startUpdate() again.
+  @Volatile
+  private var autoCompleteFlexibleUpdate = true
+
   private val installStateListener = InstallStateUpdatedListener { state ->
     when (state.installStatus()) {
       InstallStatus.DOWNLOADED -> {
         sendEvent(EVENT_UPDATE_DOWNLOADED, mapOf("readyToInstall" to true))
-        appUpdateManager.completeUpdate()
+        if (autoCompleteFlexibleUpdate) {
+          appUpdateManager.completeUpdate()
+        }
       }
       InstallStatus.INSTALLED -> sendEvent(EVENT_UPDATE_COMPLETED, mapOf<String, Any>())
       InstallStatus.FAILED -> redirectToStore()
@@ -89,7 +96,8 @@ class ExpoInAppUpdatesModule : Module() {
       }
     }
 
-    AsyncFunction("startUpdate") Coroutine { requestedType: Int? ->
+    AsyncFunction("startUpdate") Coroutine { requestedType: Int?, autoComplete: Boolean? ->
+      autoCompleteFlexibleUpdate = autoComplete ?: true
       val info = requestUpdateInfo(::StartUpdateException)
       // A flexible update can finish downloading after the app was killed; install it now.
       if (info.installStatus() == InstallStatus.DOWNLOADED) {

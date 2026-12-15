@@ -42,6 +42,11 @@ export default function App() {
       }),
       ExpoInAppUpdates.addUpdateListener("updateDownloaded", () => {
         appendEvent("Update downloaded");
+        // Only reached with `autoComplete: false`; otherwise the app restarts right away.
+        Alert.alert("Update ready", "Restart the app to finish updating.", [
+          { text: "Later", style: "cancel" },
+          { text: "Restart", onPress: () => startUpdate() },
+        ]);
       }),
       ExpoInAppUpdates.addUpdateListener("updateCancelled", (event) => {
         appendEvent(event.reason ?? "Update cancelled");
@@ -95,11 +100,14 @@ export default function App() {
     }
   };
 
-  const startUpdate = async (immediate?: boolean) => {
+  const startUpdate = async (
+    immediate?: boolean,
+    options?: ExpoInAppUpdates.StartUpdateOptions
+  ) => {
     setStatus("Starting");
 
     try {
-      const started = await ExpoInAppUpdates.startUpdate(immediate);
+      const started = await ExpoInAppUpdates.startUpdate(immediate, options);
       setStatus(started ? "Started" : "Unavailable");
       setMessage(
         started
@@ -182,6 +190,11 @@ export default function App() {
               <ActionButton
                 label="Start flexible"
                 onPress={() => startUpdate(false)}
+                disabled={!updateInfo?.flexibleAllowed}
+              />
+              <ActionButton
+                label="Start flexible, restart later"
+                onPress={() => startUpdate(false, { autoComplete: false })}
                 disabled={!updateInfo?.flexibleAllowed}
               />
               <ActionButton

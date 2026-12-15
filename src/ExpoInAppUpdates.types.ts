@@ -60,6 +60,19 @@ export type UpdateInfo = {
   serverUpdateType?: "FLEXIBLE" | "IMMEDIATE";
 };
 
+/** Options for {@link startUpdate} and {@link checkAndStartUpdate}. */
+export type StartUpdateOptions = {
+  /**
+   * Whether to install a flexible update, which restarts the app, as soon as it finishes downloading.
+   * Set to `false` to install it later: listen for `updateDownloaded`, show your own prompt, then call
+   * `startUpdate()` again to install the downloaded update. Has no effect on immediate updates.
+   *
+   * @default true
+   * @platform android
+   */
+  autoComplete?: boolean;
+};
+
 export type UpdateStartEvent = {
   /** Type of the update that was started. Always `undefined` on iOS. */
   updateType?: "FLEXIBLE" | "IMMEDIATE";
