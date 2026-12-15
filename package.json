@@ -1,6 +1,6 @@
 {
   "name": "expo-in-app-updates",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Native in-app updates for Android and iOS",
   "keywords": [
     "app-store",

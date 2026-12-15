@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.14.0](https://github.com/SohelIslamImran/expo-in-app-updates/compare/v0.13.0...v0.14.0) (2026-12-15)
+
+### ✨ Features
+
+- **android:** Add the `autoComplete` option to `startUpdate()` and `checkAndStartUpdate()`. With `autoComplete: false`, a downloaded flexible update emits `updateDownloaded` instead of restarting the app, so the app can ask the user first ([#37](https://github.com/SohelIslamImran/expo-in-app-updates/issues/37)) ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+- **android:** Add `completeUpdate()` to install a downloaded flexible update when the user is ready. It rejects with `ERR_COMPLETE_UPDATE` on failure ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+- **android:** Report `readyToInstall` from `checkForUpdate()` so apps can prompt again for an update that is already downloaded ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+- **android:** Remember the `autoComplete` choice across app launches, so a download that finishes after a relaunch does not restart the app either ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+
+### 📚 Documentation
+
+- Document the restart-when-the-user-chooses flow, `completeUpdate()`, `StartUpdateOptions`, and upgrading from 0.13 ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+
+### 🛠️ Changes in Build Process & Tools
+
+- Update to Expo SDK 58.1 (React Native 0.88.2) and TypeScript 7 ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+- Replace oxlint and oxfmt with Bun's built-in `bun lint`, `bun fmt` and `bun check` ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+- Example app: add the deferred-install flow and an "Install downloaded update" action ([#38](https://github.com/SohelIslamImran/expo-in-app-updates/pull/38))
+
 ## [0.13.0](https://github.com/SohelIslamImran/expo-in-app-updates/compare/v0.12.0...v0.13.0) (2026-10-20)
 
 ### ✨ Features
