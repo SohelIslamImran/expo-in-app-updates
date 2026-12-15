@@ -1,5 +1,5 @@
 import * as ExpoInAppUpdates from "expo-in-app-updates";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -32,6 +32,26 @@ export default function App() {
   const [message, setMessage] = useState("Ready to check for a store update.");
   const [eventLog, setEventLog] = useState<string[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
+  // Whether the current flexible update waits for the user to restart (`autoComplete: false`).
+  const deferInstall = useRef(false);
+
+  const appendEvent = useCallback((event: string) => {
+    setEventLog((current) => [event, ...current].slice(0, 5));
+  }, []);
+
+  const completeUpdate = useCallback(async () => {
+    try {
+      const installing = await ExpoInAppUpdates.completeUpdate();
+      if (!installing) {
+        setMessage("No downloaded update is waiting to be installed.");
+      }
+    } catch (error) {
+      setStatus("Error");
+      setMessage(
+        error instanceof Error ? error.message : "Failed to install update."
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const removeListeners = [
@@ -42,6 +62,15 @@ export default function App() {
       }),
       ExpoInAppUpdates.addUpdateListener("updateDownloaded", () => {
         appendEvent("Update downloaded");
+        // With `autoComplete: true` the module is already installing the update.
+        if (!deferInstall.current) return;
+        Alert.alert("Update ready", "Restart the app to finish updating.", [
+          { text: "Later", style: "cancel" },
+          {
+            text: "Restart",
+            onPress: () => void completeUpdate(),
+          },
+        ]);
       }),
       ExpoInAppUpdates.addUpdateListener("updateCancelled", (event) => {
         appendEvent(event.reason ?? "Update cancelled");
@@ -54,7 +83,7 @@ export default function App() {
     return () => {
       removeListeners.forEach((remove) => remove());
     };
-  }, []);
+  }, [appendEvent, completeUpdate]);
 
   const updateTypeLabel = useMemo(() => {
     if (!isAndroid) return "App Store";
@@ -64,9 +93,9 @@ export default function App() {
     return "Play Store";
   }, [updateInfo]);
 
-  const appendEvent = (event: string) => {
-    setEventLog((current) => [event, ...current].slice(0, 5));
-  };
+  // startUpdate() also handles an update that was already downloaded.
+  const canStartFlexible =
+    updateInfo?.flexibleAllowed === true || updateInfo?.readyToInstall === true;
 
   const checkForUpdate = async () => {
     if (__DEV__) {
@@ -83,9 +112,13 @@ export default function App() {
       setUpdateInfo(result);
       setStatus(result.updateAvailable ? "Available" : "Unavailable");
       setMessage(
-        result.updateAvailable
-          ? `Version ${result.storeVersion} is available.`
-          : "No store update is currently available."
+        result.readyToInstall
+          ? "An update has been downloaded and is ready to install."
+          : result.updateInProgress
+            ? "An update is already in progress."
+            : result.updateAvailable
+              ? `Version ${result.storeVersion} is available.`
+              : "No store update is currently available."
       );
     } catch (error) {
       setStatus("Error");
@@ -95,11 +128,15 @@ export default function App() {
     }
   };
 
-  const startUpdate = async (immediate?: boolean) => {
+  const startUpdate = async (
+    immediate?: boolean,
+    options?: ExpoInAppUpdates.StartUpdateOptions
+  ) => {
     setStatus("Starting");
+    deferInstall.current = options?.autoComplete === false;
 
     try {
-      const started = await ExpoInAppUpdates.startUpdate(immediate);
+      const started = await ExpoInAppUpdates.startUpdate(immediate, options);
       setStatus(started ? "Started" : "Unavailable");
       setMessage(
         started
@@ -182,7 +219,17 @@ export default function App() {
               <ActionButton
                 label="Start flexible"
                 onPress={() => startUpdate(false)}
-                disabled={!updateInfo?.flexibleAllowed}
+                disabled={!canStartFlexible}
+              />
+              <ActionButton
+                label="Start flexible, restart later"
+                onPress={() => startUpdate(false, { autoComplete: false })}
+                disabled={!canStartFlexible}
+              />
+              <ActionButton
+                label="Install downloaded update"
+                onPress={completeUpdate}
+                disabled={!updateInfo?.readyToInstall}
               />
               <ActionButton
                 label="Start immediate"

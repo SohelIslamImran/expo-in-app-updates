@@ -1,0 +1,26 @@
+# Lint, format and type check with Bun's built-in tools:
+# `bun lint`, `bun fmt` and `bun check` (Bun 1.5+).
+
+[lint]
+ignorePatterns = [
+  "build/",
+  "**/babel.config.js",
+  "**/metro.config.js",
+  "**/webpack.config.js",
+]
+
+[lint.categories]
+correctness = "error"
+
+[fmt]
+printWidth = 80
+tabWidth = 2
+useTabs = false
+semi = true
+singleQuote = false
+jsxSingleQuote = false
+quoteProps = "as-needed"
+trailingComma = "es5"
+bracketSpacing = true
+bracketSameLine = false
+arrowParens = "always"

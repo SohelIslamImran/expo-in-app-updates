@@ -14,6 +14,10 @@ class ExpoInAppUpdatesModule extends NativeModule<ExpoInAppUpdatesEvents> {
   async startUpdate(): Promise<boolean> {
     return false;
   }
+
+  async completeUpdate(): Promise<boolean> {
+    return false;
+  }
 }
 
 export default registerWebModule(

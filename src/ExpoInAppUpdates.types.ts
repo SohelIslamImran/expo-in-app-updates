@@ -11,6 +11,14 @@ export type UpdateInfo = {
   updateInProgress?: boolean;
 
   /**
+   * Whether a flexible update has finished downloading and is waiting to be installed.
+   * Call `completeUpdate()` to install it.
+   *
+   * @platform android
+   */
+  readyToInstall?: boolean;
+
+  /**
    * The latest version published in the store. On iOS this is the version string (`CFBundleShortVersionString`),
    * on Android the `versionCode`. Present when an update is available; `null` or absent otherwise.
    */
@@ -58,6 +66,23 @@ export type UpdateInfo = {
    * @platform android
    */
   serverUpdateType?: "FLEXIBLE" | "IMMEDIATE";
+};
+
+/** Options for {@link startUpdate} and {@link checkAndStartUpdate}. */
+export type StartUpdateOptions = {
+  /**
+   * Whether to install a flexible update, which restarts the app, as soon as it finishes downloading.
+   *
+   * Set to `false` to let the user choose when to restart: listen for `updateDownloaded`, show your own
+   * prompt, then call `completeUpdate()`. If an update has already been downloaded, `startUpdate()` then
+   * emits `updateDownloaded` instead of installing it. The choice is remembered across app launches, so
+   * a download that finishes after a relaunch is not installed either. Each flexible update flow that starts
+   * records its own choice, so pass it every time. Has no effect on immediate updates.
+   *
+   * @default true
+   * @platform android
+   */
+  autoComplete?: boolean;
 };
 
 export type UpdateStartEvent = {
