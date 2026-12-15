@@ -14,11 +14,16 @@ On Android, it displays a native Google Play overlay (flexible or immediate upda
 
 | Library Version | Expo SDK                                                                                                       | React Native | Requirements                                                    |
 | --------------- | -------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------- |
+| `0.14.x`        | SDK 58+                                                                                                        | 0.88+        | New Architecture, iOS 16.4+, Android Play Core app-update 2.1.0 |
 | `0.13.x`        | SDK 58+                                                                                                        | 0.88+        | New Architecture, iOS 16.4+, Android Play Core app-update 2.1.0 |
 | `0.12.x`        | SDK 56                                                                                                         | 0.85         | iOS 16.4+                                                       |
 | Older           | See [Releases](https://github.com/SohelIslamImran/expo-in-app-updates/releases) / [CHANGELOG.md](CHANGELOG.md) |              |                                                                 |
 
 Under the hood, iOS native code uses Expo Modules 2.0 macros (`@ExpoModule`, `@JS`, `@Event`, `@Record`), and Android uses `expo-module-gradle-plugin` with Kotlin coroutines.
+
+### Upgrading from 0.13
+
+No breaking changes. Flexible updates on Android still install as soon as they finish downloading unless you opt out with `startUpdate(false, { autoComplete: false })`. New in 0.14: `completeUpdate()`, `StartUpdateOptions`, `readyToInstall` in `checkForUpdate()`, and the `ERR_COMPLETE_UPDATE` error code. See [Restart a flexible update when the user chooses](#restart-a-flexible-update-when-the-user-chooses).
 
 ### Upgrading from 0.12
 
