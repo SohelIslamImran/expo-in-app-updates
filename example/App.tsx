@@ -1,5 +1,5 @@
 import * as ExpoInAppUpdates from "expo-in-app-updates";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -32,6 +32,26 @@ export default function App() {
   const [message, setMessage] = useState("Ready to check for a store update.");
   const [eventLog, setEventLog] = useState<string[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
+  // Whether the current flexible update waits for the user to restart (`autoComplete: false`).
+  const deferInstall = useRef(false);
+
+  const appendEvent = useCallback((event: string) => {
+    setEventLog((current) => [event, ...current].slice(0, 5));
+  }, []);
+
+  const completeUpdate = useCallback(async () => {
+    try {
+      const installing = await ExpoInAppUpdates.completeUpdate();
+      if (!installing) {
+        setMessage("No downloaded update is waiting to be installed.");
+      }
+    } catch (error) {
+      setStatus("Error");
+      setMessage(
+        error instanceof Error ? error.message : "Failed to install update."
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const removeListeners = [
@@ -42,7 +62,8 @@ export default function App() {
       }),
       ExpoInAppUpdates.addUpdateListener("updateDownloaded", () => {
         appendEvent("Update downloaded");
-        // Only reached with `autoComplete: false`; otherwise the app restarts right away.
+        // With `autoComplete: true` the module is already installing the update.
+        if (!deferInstall.current) return;
         Alert.alert("Update ready", "Restart the app to finish updating.", [
           { text: "Later", style: "cancel" },
           {
@@ -62,7 +83,7 @@ export default function App() {
     return () => {
       removeListeners.forEach((remove) => remove());
     };
-  }, []);
+  }, [appendEvent, completeUpdate]);
 
   const updateTypeLabel = useMemo(() => {
     if (!isAndroid) return "App Store";
@@ -75,10 +96,6 @@ export default function App() {
   // startUpdate() also handles an update that was already downloaded.
   const canStartFlexible =
     updateInfo?.flexibleAllowed === true || updateInfo?.readyToInstall === true;
-
-  const appendEvent = (event: string) => {
-    setEventLog((current) => [event, ...current].slice(0, 5));
-  };
 
   const checkForUpdate = async () => {
     if (__DEV__) {
@@ -116,6 +133,7 @@ export default function App() {
     options?: ExpoInAppUpdates.StartUpdateOptions
   ) => {
     setStatus("Starting");
+    deferInstall.current = options?.autoComplete === false;
 
     try {
       const started = await ExpoInAppUpdates.startUpdate(immediate, options);
@@ -129,20 +147,6 @@ export default function App() {
       setStatus("Error");
       setMessage(
         error instanceof Error ? error.message : "Failed to start update."
-      );
-    }
-  };
-
-  const completeUpdate = async () => {
-    try {
-      const installing = await ExpoInAppUpdates.completeUpdate();
-      if (!installing) {
-        setMessage("No downloaded update is waiting to be installed.");
-      }
-    } catch (error) {
-      setStatus("Error");
-      setMessage(
-        error instanceof Error ? error.message : "Failed to install update."
       );
     }
   };

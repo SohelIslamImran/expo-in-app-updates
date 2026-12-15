@@ -485,25 +485,48 @@ On Android, a flexible update downloads in the background and, by default, the a
 
 ```tsx
 import { useEffect } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import * as ExpoInAppUpdates from "expo-in-app-updates";
+
+async function installUpdate() {
+  try {
+    // Installs the downloaded update and restarts the app.
+    await ExpoInAppUpdates.completeUpdate();
+  } catch {
+    // The update stays downloaded, so the user can try again.
+    Alert.alert("Update failed", "The update could not be installed.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Try again", onPress: installUpdate },
+    ]);
+  }
+}
 
 export function useFlexibleUpdate() {
   useEffect(() => {
+    // Flexible updates are Android only; on iOS `startUpdate()` opens the App Store.
+    if (Platform.OS !== "android") return;
+
     const removeListener = ExpoInAppUpdates.addUpdateListener(
       "updateDownloaded",
       () => {
         Alert.alert("Update ready", "Restart the app to finish updating.", [
           { text: "Later", style: "cancel" },
-          // Installs the downloaded update and restarts the app.
-          { text: "Restart", onPress: () => ExpoInAppUpdates.completeUpdate() },
+          { text: "Restart", onPress: installUpdate },
         ]);
       }
     );
 
-    // If an update was already downloaded (e.g. the user chose "Later" last time),
-    // this emits `updateDownloaded` again instead of restarting the app.
-    ExpoInAppUpdates.checkAndStartUpdate(false, { autoComplete: false });
+    ExpoInAppUpdates.checkForUpdate()
+      .then(({ flexibleAllowed, readyToInstall }) => {
+        // Request a flexible update explicitly: without a type, a high Play
+        // priority would start an immediate update, which can't be deferred.
+        // If the update was already downloaded (e.g. the user chose "Later"
+        // last time), this emits `updateDownloaded` again instead of restarting.
+        if (flexibleAllowed || readyToInstall) {
+          return ExpoInAppUpdates.startUpdate(false, { autoComplete: false });
+        }
+      })
+      .catch((error) => console.warn("In-app update failed", error));
 
     return removeListener;
   }, []);
@@ -511,7 +534,7 @@ export function useFlexibleUpdate() {
 ```
 
 > [!NOTE]
-> The `autoComplete` choice is remembered across launches, so a download that finishes after the app is relaunched does not restart it either. `checkForUpdate()` reports `readyToInstall: true` while a downloaded update is waiting to be installed.
+> The `autoComplete` choice is remembered across launches, so a download that finishes after the app is relaunched does not restart it either. Each flexible update flow that starts records its own choice, so pass `{ autoComplete: false }` every time you start one. `checkForUpdate()` reports `readyToInstall: true` while a downloaded update is waiting to be installed.
 
 ---
 
@@ -772,9 +795,9 @@ type StartUpdateOptions = {
 };
 ```
 
-| Field          | Type      | Platform | Description                                                                                                                                                                                                                                                                                 |
-| -------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `autoComplete` | `boolean` | Android  | Optional, default `true`. Whether a flexible update is installed (restarting the app) as soon as it finishes downloading. When `false`, only `updateDownloaded` is emitted, and `completeUpdate()` installs the update. Remembered across app launches. Has no effect on immediate updates. |
+| Field          | Type      | Platform | Description                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `autoComplete` | `boolean` | Android  | Optional, default `true`. Whether a flexible update is installed (restarting the app) as soon as it finishes downloading. When `false`, only `updateDownloaded` is emitted, and `completeUpdate()` installs the update. Remembered across app launches until the next flexible update flow starts, which records its own value. Has no effect on immediate updates. |
 
 #### `UpdateStartEvent`
 

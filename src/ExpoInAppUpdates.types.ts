@@ -76,7 +76,8 @@ export type StartUpdateOptions = {
    * Set to `false` to let the user choose when to restart: listen for `updateDownloaded`, show your own
    * prompt, then call `completeUpdate()`. If an update has already been downloaded, `startUpdate()` then
    * emits `updateDownloaded` instead of installing it. The choice is remembered across app launches, so
-   * a download that finishes after a relaunch is not installed either. Has no effect on immediate updates.
+   * a download that finishes after a relaunch is not installed either. Each flexible update flow that starts
+   * records its own choice, so pass it every time. Has no effect on immediate updates.
    *
    * @default true
    * @platform android
